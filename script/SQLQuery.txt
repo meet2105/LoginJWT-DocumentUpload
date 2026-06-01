@@ -1,0 +1,291 @@
+Text
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+CREATE TABLE [dbo].[EmployeeDocuments](
+	[DocumentId] [int] IDENTITY(1,1) NOT NULL,
+	[EmployeeId] [int] NOT NULL,
+	[DocumentName] [nvarchar](200) NULL,
+	[FileName] [nvarchar](255) NULL,
+	[FilePath] [nvarchar](500) NULL,
+	[FileType] [nvarchar](50) NULL,
+	[FileSize] [bigint] NULL,
+	[UploadedDate] [datetime] NULL,
+	[IsActive] [bit] NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[DocumentId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+ALTER TABLE [dbo].[EmployeeDocuments] ADD  DEFAULT ((1)) FOR [IsActive]
+GO
+
+ALTER TABLE [dbo].[EmployeeDocuments]  WITH CHECK ADD  CONSTRAINT [FK_EmployeeDocuments_Employee] FOREIGN KEY([EmployeeId])
+REFERENCES [dbo].[Employee] ([Id])
+GO
+
+ALTER TABLE [dbo].[EmployeeDocuments] CHECK CONSTRAINT [FK_EmployeeDocuments_Employee]
+GO
+
+Text
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+CREATE TABLE [dbo].[LoginMaster](
+	[Id] [int] IDENTITY(1,1) NOT NULL,
+	[Username] [nvarchar](100) NOT NULL,
+	[Password] [nvarchar](200) NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+
+Text
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+CREATE PROCEDURE login_check
+(
+    @Username NVARCHAR(100),
+    @Password NVARCHAR(200)
+)
+AS
+BEGIN
+
+    SELECT *
+    FROM LoginMaster
+    WHERE Username = @Username
+    AND Password = @Password
+
+END
+
+Text
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+CREATE PROCEDURE employee_getall
+AS
+BEGIN
+
+    SELECT
+        E.Id,
+        E.Firstname,
+        E.Lastname,
+        E.EmailAddress,
+        E.Phonenumber,
+        E.DesignationIdRef,
+        E.GradeIdref,
+
+        D.DesignationName,
+        G.Gradename,
+
+        ED.DocumentId,
+        ED.FileName,
+        ED.FilePath,
+        ED.FileType,
+        ED.FileSize
+
+    FROM Employee E
+
+    LEFT JOIN Designation D
+        ON E.DesignationIdRef = D.Id
+
+    LEFT JOIN DesignationGrade G
+        ON E.GradeIdref = G.Id
+
+    LEFT JOIN EmployeeDocuments ED
+        ON E.Id = ED.EmployeeId
+
+END
+
+Text
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+CREATE PROCEDURE employee_getbyid
+(
+    @id INT
+)
+AS
+BEGIN
+
+    SELECT
+        E.Id,
+        E.Firstname,
+        E.Lastname,
+        E.EmailAddress,
+        E.Phonenumber,
+        E.DesignationIdRef,
+        E.GradeIdref,
+
+        D.DocumentId,
+        D.EmployeeId,
+        D.DocumentName,
+        D.FileName,
+        D.FilePath,
+        D.FileType,
+        D.FileSize
+
+    FROM Employee E
+
+    LEFT JOIN EmployeeDocuments D
+        ON E.Id = D.EmployeeId
+
+    WHERE E.Id = @id
+
+END
+
+Text
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+CREATE procedure get_loaddropdown  
+@val int,  
+@parentid int  
+as
+--declare
+--@val int=2,  
+--@parentid int  =1
+begin  
+if(@val = 1)  
+begin  
+  select Id as FieldName,DesignationName as FieldValue from Designation where IsActive=1  
+end  
+if(@val = 2)  
+begin  
+  select Id as FieldName,Gradename as FieldValue from DesignationGrade where IsActive=1 and DesignationIdref=@parentid  
+end  
+end
+Text
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+CREATE PROCEDURE employee_insertupdate
+(
+    @ID INT,
+    @Firstname NVARCHAR(100),
+    @Lastname NVARCHAR(100) = NULL,
+    @EmailAddress NVARCHAR(200),
+    @Phonenumber NVARCHAR(20) = NULL,
+    @DesignationIdRef INT,
+    @GradeIdref INT
+)
+AS
+BEGIN
+
+    SET NOCOUNT ON;
+
+    IF(@ID = 0)
+    BEGIN
+
+        INSERT INTO Employee
+        (
+            Firstname,
+            Lastname,
+            EmailAddress,
+            Phonenumber,
+            DesignationIdRef,
+            GradeIdref
+        )
+        VALUES
+        (
+            @Firstname,
+            @Lastname,
+            @EmailAddress,
+            @Phonenumber,
+            @DesignationIdRef,
+            @GradeIdref
+        )
+
+        -- IMPORTANT
+
+        SELECT CAST(SCOPE_IDENTITY() AS INT)
+
+    END
+    ELSE
+    BEGIN
+
+        UPDATE Employee
+        SET
+            Firstname = @Firstname,
+            Lastname = @Lastname,
+            EmailAddress = @EmailAddress,
+            Phonenumber = @Phonenumber,
+            DesignationIdRef = @DesignationIdRef,
+            GradeIdref = @GradeIdref
+        WHERE Id = @ID
+
+        -- IMPORTANT
+
+        SELECT @ID
+
+    END
+
+END
+
+Text
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+CREATE PROCEDURE employee_document_insert
+(
+    @DocumentId INT = 0,
+    @EmployeeId INT,
+    @DocumentName NVARCHAR(200) = NULL,
+    @FileName NVARCHAR(255) = NULL,
+    @FilePath NVARCHAR(500) = NULL,
+    @FileType NVARCHAR(50) = NULL,
+    @FileSize BIGINT = NULL
+)
+AS
+BEGIN
+
+    IF(@DocumentId = 0)
+    BEGIN
+
+        INSERT INTO EmployeeDocuments
+        (
+            EmployeeId,
+            DocumentName,
+            FileName,
+            FilePath,
+            FileType,
+            FileSize
+        )
+        VALUES
+        (
+            @EmployeeId,
+            @DocumentName,
+            @FileName,
+            @FilePath,
+            @FileType,
+            @FileSize
+        )
+
+    END
+    ELSE
+    BEGIN
+
+        UPDATE EmployeeDocuments
+        SET
+            DocumentName = @DocumentName,
+            FileName = @FileName,
+            FilePath = @FilePath,
+            FileType = @FileType,
+            FileSize = @FileSize
+        WHERE DocumentId = @DocumentId
+
+    END
+
+END
+
+Text
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+CREATE PROCEDURE employee_delete
+(
+    @id INT
+)
+AS
+BEGIN
+
+    -- Delete Employee Documents First
+
+    DELETE FROM EmployeeDocuments WHERE EmployeeId = @id
+
+    -- Delete Employee
+
+    DELETE FROM Employee WHERE Id = @id
+
+END
